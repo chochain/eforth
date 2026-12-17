@@ -201,7 +201,7 @@ void s_quote(XT_REFS, bool dotq=false) {
 ///          * 32-bit Param pointer   Ir/Dr = 3.2M/0.9M (899ms)
 ///          * 32-bit Param ref       Ir/Dr = 3.1M/0.8M (843ms)
 ///
-XT_RET doSTOP(XT_ARGS) {
+E4_CC XT_RET doSTOP(XT_ARGS) {
     if (vm.state == RUN) VM_IDLE(vm); /// * RUN -> QUERY (shell/session) or STOP (task)
 #if E4_TRAMP
     IP = 0;                           /// * vm.IP = 0 stops the VM
@@ -224,7 +224,7 @@ XT_RET doSTOP(XT_ARGS) {
 IU gStop[] = { TOK(doSTOP) };         ///< tempoline sentinal
 
 #if DO_MULTITASK
-XT_RET doPAUSE(XT_ARGS) {
+E4_CC XT_RET doPAUSE(XT_ARGS) {
     vm.state = vm.wake ? HOLD : NEST; /// * RUN -> HOLD (ms) or NEST (pause)
 #if E4_TRAMP
     IP = ip;                          /// run() must not clobber IP (see below)
