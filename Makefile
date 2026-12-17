@@ -1,26 +1,41 @@
+# Detect OS and environment
+UNAME_S   := $(shell uname -s 2>/dev/null)
+IS_TERMUX := $(findstring com.termux,$(PREFIX))
+
+$(info [DEBUG] UNAME_S = $(UNAME_S))
+$(info [DEBUG] IS_TERMUX = $(IS_TERMUX))
+
 EM = em++
 EM_FLAG = -std=c++17 -O2 \
           -pthread -s USE_PTHREADS=1 \
           -s PTHREAD_POOL_SIZE='navigator.hardwareConcurrency'
 
+# Common flags across all native builds
 CC = g++
-CC_FLAG = -std=gnu++17 -g -O2 -Wall -pthread \
-          -DXT0_U32=1 -DE4_TRAMP=0 -DE4_NOS=0 -DE4_RTOP=1 \
-          -fno-pie -no-pie -fcf-protection=none \
-          -fomit-frame-pointer -fno-stack-check -fno-stack-protector \
-		  -march=native -ffast-math -funroll-loops
+CC_FLAG0 = -std=gnu++17 -g -O2 -Wall -pthread \
+           -DE4_TRAMP=0 -DE4_NOS=0 -DE4_RTOP=1 \
+           -fomit-frame-pointer -fno-stack-protector \
+           -ffast-math -funroll-loops
 
-# make 60x                 for pthread (if multitasking enabled)
-# make EXTRA=-DCOOP 60x    for cooperative multitasking
-EXTRA   = -DCOOP
-CC_FLAG += $(EXTRA)
+# Optional cooperative multitasking toggle: make EXTRA=-DCOOP
+EXTRA   ?= -DCOOP
+CC_FLAG0 += $(EXTRA)
 
-FLST = \
-	tests/ceforth50x  \
-	tests/eforth      \
-	tests/eforth.html \
-	tests/eforth.js   \
-	tests/eforth.wasm
+# Platform-specific compiler & PIE/XT0 tuning
+ifneq ($(IS_TERMUX),)
+  # Android / Termux (Clang, requires PIE, uses register-pinned XT0)
+  CC      ?= clang++
+  CC_FLAG  = $(CC_FLAG0) -DXT0_U32=0 -fPIE -pie
+else ifeq ($(UNAME_S),Linux)
+  # Desktop Linux (GCC/Clang, -no-pie + XT0_U32=1 for max 39ms speed)
+  CC      ?= g++
+  CC_FLAG  = $(CC_FLAG0) -DXT0_U32=1 -fno-pie -no-pie \
+             -fcf-protection=none -fno-stack-check -march=native
+else
+  # Windows / macOS (Clang/GCC, standard PIE)
+  CC      ?= clang++
+  CC_FLAG  = $(CC_FLAG0) -DXT0_U32=0 -fPIE
+endif
 
 OBJS = \
 	src/ceforth.o \
