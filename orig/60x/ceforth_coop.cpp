@@ -60,10 +60,10 @@ void forth_unlock(bool vm0) {
     if (_lock_ready()) _lock_give();
 }
 
-uint32_t forth_cur_tid()        { return (uint32_t)g_cur; }
-uint32_t forth_cur_sid()        { return _vm[g_cur].sid; }
-int      forth_fb_add()         { return ++_vm[g_cur].fb; }
-int      forth_fb(uint32_t tid) { return vm_get(tid).fb; }
+U32  forth_cur_tid()   { return (U32)g_cur; }
+U32  forth_cur_sid()   { return _vm[g_cur].sid; }
+int  forth_fb_add()    { return ++_vm[g_cur].fb; }
+int  forth_fb(U32 tid) { return vm_get(tid).fb; }
 
 ///====================================================================
 ///
@@ -84,7 +84,7 @@ static inline bool due(const VM &v) {
 }
 
 int forth_run(
-    uint32_t tid, uint32_t sid,
+    U32 tid, U32 sid,
     const char *line, void (*hook)(int, const char*)) {
     if (tid <= 0)       return SES_GONE;
     if (!forth_lock(0)) return SES_BUSY;                    /// * never block a dispatcher worker
@@ -186,7 +186,7 @@ void task_start(int tid) {
 ///  A session slot is a shell VM (state QUERY) that is never in the ring: it is only
 ///  ever driven by forth_run(), one slice per ForthActor message.
 ///
-int session_open(uint32_t sid) {              ///< returns tid, or 0 if the pool is full
+int session_open(U32 sid) {                   ///< returns tid, or 0 if the pool is full
     int i = vm_slot_get(HOLD);
     if (!i) return 0;
 
@@ -209,7 +209,7 @@ int session_open(uint32_t sid) {              ///< returns tid, or 0 if the pool
     return i;
 }
 
-bool session_close(uint32_t tid) {
+bool session_close(U32 tid) {
     if (tid <= 0 || tid >= E4_VM_POOL_SZ) return false;
     
     VM &v = _vm[tid];
@@ -249,7 +249,7 @@ static int session_lru() {                    ///< oldest idle persistent sessio
 }
 
 ///> one VM per browser tab: find it (stack intact) or create it; rebind to this request's sid
-int session_attach(uint32_t key, uint32_t sid) {
+int session_attach(U32 key, U32 sid) {
     int t = 0;
     for (int i = 1; i < E4_VM_POOL_SZ; i++) {
         if (_vm[i].kind == K_SESSION && _vm[i].key == key) { t = i; break; }
@@ -274,7 +274,7 @@ int session_attach(uint32_t key, uint32_t sid) {
 }
 
 ///> request finished: free the HTTP side, keep ss (and an open ':' unless aborted)
-bool session_release(uint32_t tid, bool abort) {
+bool session_release(U32 tid, bool abort) {
     if (tid <= 0 || tid >= E4_VM_POOL_SZ) return false;
     VM &v = _vm[tid];
     if (v.kind != K_SESSION) return false;
