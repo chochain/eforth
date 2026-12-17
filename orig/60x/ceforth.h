@@ -33,7 +33,7 @@ struct List {
         int off = (min * sizeof(T)) % 4;             /// * byte offset if we have 2 cells only
         return off ? min + (4 - off) / sizeof(T) : min;  /// * adjust padding needed
     }
-    static constexpr int G = guard();
+    static constexpr int G = guard(2);               /// clang has to give default value i.e. (2) 
     
     List()  {
         raw = N ? new T[N + G]{} : 0;                ///< 2 guard cells below v[0] for register-window spills
@@ -154,10 +154,10 @@ struct ALIGNAS VM {
     int         fb      = 0;       ///< output chunks sent for the current line
     const char *tib     = NULL;    ///< input cursor, parked here while swapped out
     char       *tbuf    = NULL;    ///< owned copy of the current line
-    uint32_t    key     = 0;       ///< owner: browser-tab id (0 = none)
-    uint32_t    last    = 0;       ///< millis() of last release, for LRU eviction
+    U32         key     = 0;       ///< owner: browser-tab id (0 = none)
+    U32         last    = 0;       ///< millis() of last release, for LRU eviction
     bool        busy    = false;   ///< a request is in flight on this VM
-    uint32_t    spin    = 0;
+    U32         spin    = 0;
     
 #endif // USER_PTHREAD
 #endif // DO_MULTITASK
@@ -319,12 +319,12 @@ extern       List<U8,    0>          pmem;
 ///@{
 #if XT0_U32
 #define NEXT_FP  ((FPTR)(UFP)(*ip++))
-#else  // XT0_U32
+#else  // !XT0_U32
 #define NEXT_FP  ((FPTR)(Code::XT0 | (UFP)*ip++))
 #endif // XT0_U32
 #if E4_TRAMP
 #define NEXT()   ({ return Ret{ ip, sp, PASS }; })             /** back to trampoline */
-#else  // E4_TRAMP
+#else  // !E4_TRAMP
 #define NEXT()   ({ FPTR fp = NEXT_FP; return fp(XT_PASS); })  /** true tail call */
 #endif // E4_TRAMP
 
@@ -360,7 +360,7 @@ void    forth_unlock(bool vm0=false);
 #define FORTH_UNLOCK(f)  forth_unlock(f)
 #endif  // USE_PTHREAD
 
-#else   // DO_MULTITASK
+#else   // !DO_MULTITASK
 #define vm_pool_init()
 #define vm_pool_stop()
 #define FORTH_LOCK()
