@@ -7,7 +7,7 @@
 #ifndef XT0_U32
   #if __SIZEOF_POINTER__ == 8
   #define XT0_U32  0      /** 64-bit: build with -DXT0_U32=1 -no-pie to fold XT0 */
-  #else
+  #else 
   #define XT0_U32  1      /** 32-bit target: pointers are already tokens         */
   #endif
 #endif // XT0_U32
@@ -302,7 +302,7 @@ struct Code {
 ///@note - a lambda without capture can degenerate into a function pointer
 ///@{
 constexpr Code rom_code(const char *name, FPTR fp, U8 im) {
-    return { name, fp, im }; // Code(name, fp, im);
+    return { name, fp, im }; /// => Code(name, fp, im);
 }
 
 // External hardware dictionary configuration registers
@@ -321,17 +321,15 @@ extern       List<U8,    0>          pmem;
   #define NEXT_FP  ((FPTR)(UFP)(*ip++))
 #elif E4_XT0
   #define NEXT_FP  ((FPTR)(xt0 | (UFP)(*ip++)))
-#else
+#else // !E4_XT0
   #define NEXT_FP  ((FPTR)(Code::XT0 | (UFP)(*ip++)))
-#endif
+#endif // XT0_U32
 
 #if E4_TRAMP
   #define NEXT()   ({ return Ret{ ip, sp, PASS }; })
-#elif defined(__clang__)
-  #define NEXT()   ({ FPTR fp = NEXT_FP; [[clang::musttail]] return fp(XT_PASS); })
-#else
+#else // !E4_TRAMP
   #define NEXT()   ({ FPTR fp = NEXT_FP; return fp(XT_PASS); })
-#endif
+#endif // !E4_TRAMP
 
 #define CODE(n, g) \
     rom_code(n, [](XT_ARGS) E4_CC _INLINE_ -> XT_RET { g; NEXT(); }, (U8)0)
