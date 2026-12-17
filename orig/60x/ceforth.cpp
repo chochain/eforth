@@ -755,7 +755,7 @@ void dict_compile() {                          ///< compile built-in words into 
     if ((((UFP)&pmem[0] + E4_PMEM_SZ) & XT0_MSK) != Code::XT0 ||
         (((UFP)gStop)                 & XT0_MSK) != Code::XT0 ||
         (((UFP)doSTOP)                & XT0_MSK) != Code::XT0) {
-        ERR("pmem/gStop not in the same 4GB segment as code (use -no-pie, or allocate pmem low)!");
+        LOG("pmem/gStop %p %p %p not in the same 4GB segment as code %lx (use -no-pie, or allocate pmem low)!", &pmem[0], gStop, doSTOP, Code::XT0);
         exit(1);
     }
 #endif // __SIZEOF_POINTER__ == 8 
