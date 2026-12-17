@@ -145,9 +145,38 @@ typedef int32_t         DU;
 #define PASS      NPAS
 #endif // E4_RTOP
 
+#if defined(__clang__) && __has_attribute(preserve_none) && (defined(__x86_64__) || defined(__aarch64__))
+  #define E4_CC       __attribute__((preserve_none))
+#else
+  #define E4_CC
+#endif
+
+#ifndef E4_XT0
+  #if !XT0_U32
+    #if defined(__aarch64__) || (defined(__clang__) && __has_attribute(preserve_none))
+      #define E4_XT0  1   // 8+ register args: ip, sp, tos, nos, rp, vm, xt0 all fit in registers
+    #elif defined(__x86_64__) && !defined(_WIN32)
+      #define E4_XT0  1   // SysV x86_64 has 6 reg args: trade E4_NOS for xt0 in register
+      #undef  E4_NOS
+      #define E4_NOS  0
+    #else // !defined(__x86_64__) || defined(_WIN32)
+      #define E4_XT0  0   // Win64 GCC / other: fall back to Code::XT0 global
+    #endif // defined(__aarch64__) || (defined(__clang__) && __has_attribute(preserve_none))
+  #else // XT0_U32
+    #define E4_XT0    0   // 32-bit or -no-pie: XT0 is constexpr 0, no register needed
+  #endif // !XT0_U32
+#endif // E4_XT0
+
+#if E4_XT0
+#define XT_ARGS    IU *ip, DU *sp, ARGS, VM &vm, UFP xt0
+#define XT_REFS    IU *&ip, DU *&sp, REFS, VM &vm, UFP xt0
+#define XT_PASS    ip, sp, PASS, vm, xt0
+#else // !E4_XT0
 #define XT_ARGS    IU *ip, DU *sp, ARGS, VM &vm           /** word signature      */
 #define XT_REFS    IU *&ip, DU *&sp, REFS, VM &vm         /** helper by reference */
 #define XT_PASS    ip, sp, PASS, vm                       /** forward as-is       */
+#endif // E4_XT0
+
 ///@}
 ///@name String comparison
 ///@{
