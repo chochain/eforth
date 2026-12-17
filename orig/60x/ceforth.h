@@ -232,7 +232,7 @@ struct  Ret        { IU *ip; DU *sp; DU tos; };
 #else // E4_TRAMP
 #define XT_RET     void*
 #endif // E4_TRAMP
-typedef XT_RET     (*FPTR)(IU *ip, DU *sp, ARGS, VM &vm); ///< trampoline or tail-call (returns NEXT)
+typedef XT_RET     (E4_CC *FPTR)(XT_ARGS); ///< trampoline or tail-call (returns NEXT)
 ///@}
 ///@name Code flag masking options
 ///@{
@@ -318,22 +318,25 @@ extern       List<U8,    0>          pmem;
 ///@name lambda-based Forth NEXT implementation
 ///@{
 #if XT0_U32
-#define NEXT_FP  ((FPTR)(UFP)(*ip++))
-#else  // !XT0_U32
-#define NEXT_FP  ((FPTR)(Code::XT0 | (UFP)*ip++))
-#endif // XT0_U32
-#if E4_TRAMP
-#define NEXT()   ({ return Ret{ ip, sp, PASS }; })             /** back to trampoline */
-#else  // !E4_TRAMP
-#define NEXT()   ({ FPTR fp = NEXT_FP; return fp(XT_PASS); })  /** true tail call */
-#endif // E4_TRAMP
+  #define NEXT_FP  ((FPTR)(UFP)(*ip++))
+#elif E4_XT0
+  #define NEXT_FP  ((FPTR)(xt0 | (UFP)(*ip++)))
+#else
+  #define NEXT_FP  ((FPTR)(Code::XT0 | (UFP)(*ip++)))
+#endif
 
-#define CODE(n, g)                                              \
-    rom_code(n, [](XT_ARGS)                                     \
-        _INLINE_ -> XT_RET{ g; NEXT(); }, (U8)0)
-#define IMMD(n, g)                                              \
-    rom_code(n, [](XT_ARGS)                                     \
-        _INLINE_ -> XT_RET{ g; NEXT(); }, (U8)IMM_ATTR)
+#if E4_TRAMP
+  #define NEXT()   ({ return Ret{ ip, sp, PASS }; })
+#elif defined(__clang__)
+  #define NEXT()   ({ FPTR fp = NEXT_FP; [[clang::musttail]] return fp(XT_PASS); })
+#else
+  #define NEXT()   ({ FPTR fp = NEXT_FP; return fp(XT_PASS); })
+#endif
+
+#define CODE(n, g) \
+    rom_code(n, [](XT_ARGS) E4_CC _INLINE_ -> XT_RET { g; NEXT(); }, (U8)0)
+#define IMMD(n, g) \
+    rom_code(n, [](XT_ARGS) E4_CC _INLINE_ -> XT_RET { g; NEXT(); }, (U8)IMM_ATTR)
 ///@}
 ///@name Multitasking support
 ///@{
