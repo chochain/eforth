@@ -302,14 +302,16 @@ static void run(XT_ARGS) {            ///< reference C trampoline
 ///> common launcher: load VM state into registers, run fp, let doSTOP/doPAUSE spill back
 static _INLINE_ void launch(VM &vm, FPTR fp, IU *ip) {
     vm.state = RUN;                 /// * a slice is executing
-    
+#if E4_XT0
+    UFP xt0  = Code::XT0;           ///< loaded ONCE from RAM at slice entry
+#endif // E4_XT0
     DU *sp  = SS + SP;
     DU  tos = TOS;                  /// Direct load. Unguarded garbage behavior if empty
 #if E4_NOS
-    DU  nos = NOS;
+    DU  nos  = NOS;
 #endif // E4_NOS
 #if E4_RTOP
-    DU *rp  = RS + RP;
+    DU *rp   = RS + RP;
 #endif // E4_RTOP
 
 #if E4_TRAMP
@@ -321,18 +323,18 @@ static _INLINE_ void launch(VM &vm, FPTR fp, IU *ip) {
 #endif // E4_RTOP
     
 #else  // !E4_TRAMP
-    fp(XT_PASS);                    /// * the whole word chain runs by tail calls; doSTOP returns
-    
+    fp(XT_PASS);                    /// * the whole word chain runs by tail calls;
+                                    /// * doSTOP returns
 #endif // E4_TRAMP
 }
 
-void nest(VM& vm) {                 ///< inner-interpreter i.e. doLIST
+void nest(VM& vm) {
     if (!IP) {                      /// * nothing to resume
         VM_IDLE(vm);
         return;
     }
     IU  *ip = IP;
-    FPTR fp = NEXT_FP;              /// * consumes *ip++
+    FPTR fp = (FPTR)(Code::XT0 | (UFP)*ip++);     /// * adjust ip
     DEBUG("nest(%08x) sp%d, rp%d\n", *ip, DEPTH, (int)RDEPTH);
     
     launch(vm, fp, ip);
