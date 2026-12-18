@@ -1,9 +1,12 @@
 # Detect OS and environment
 UNAME_S   := $(shell uname -s 2>/dev/null)
 IS_TERMUX := $(findstring com.termux,$(PREFIX))
+# Optional cooperative multitasking toggle: make EXTRA=-DCOOP
+EXTRA     := -DCOOP
 
-$(info [DEBUG] UNAME_S = $(UNAME_S))
+$(info [DEBUG] UNAME_S   = $(UNAME_S))
 $(info [DEBUG] IS_TERMUX = $(IS_TERMUX))
+$(info [DEBUG] EXTRA     = $(EXTRA))
 
 EM = em++
 EM_FLAG = -std=c++17 -O2 \
@@ -17,8 +20,6 @@ CC_FLAG0 = -std=gnu++17 -g -O2 -Wall -pthread \
            -fomit-frame-pointer -fno-stack-protector \
            -ffast-math -funroll-loops
 
-# Optional cooperative multitasking toggle: make EXTRA=-DCOOP
-EXTRA   ?= -DCOOP
 CC_FLAG0 += $(EXTRA)
 
 # Platform-specific compiler & PIE/XT0 tuning
@@ -71,7 +72,7 @@ all: exe 60x wasm
 %.o: %.c
 	$(CC) $(CC_FLAG) -Isrc -c -o $@ $<
 
-tests/eforth: platform/main.o $(OBJS)
+tests/eforth: platform/main50x.o $(OBJS)
 	$(CC) $(CC_FLAG) -o $@ $^
 
 tests/eforth_mqtt_dev: platform/mqtt.o platform/main_mqtt_dev.o $(OBJS)
@@ -83,7 +84,7 @@ tests/eforth_mqtt_ctl: platform/mqtt.o platform/main_mqtt_ctl.o
 debug: tests/eforth
 	/bin/valgrind --leak-check=full --show-leak-kinds=all --track-origins=yes $^
 
-tests/ceforth50x: platform/main.o $(OBJS_50X)
+tests/ceforth50x: platform/main50x.o $(OBJS_50X)
 	$(CC) $(CC_FLAG) -o $@ $^
 
 tests/ceforth60x: platform/main.o $(OBJS_60X)
