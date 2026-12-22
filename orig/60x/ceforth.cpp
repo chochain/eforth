@@ -50,14 +50,6 @@ alignas(16) static U8 _pmem_buf[E4_PMEM_SZ]; ///< static to ensure alignment
 #define HERE      (pmem.idx)                       /**< current parameter memory index          */
 #define HERE_PTR  ((IU*)&pmem[HERE])
 #define HERE_TGT  (TOK(HERE_PTR))                  /**< token (pointer) of current pmem position */
-#if XT0_U32
-  #define ADDR(t)   ((UFP)(IU)(t))                 /**< 32-bit token => address (the only place XT0 appears) */
-#elif E4_XT0
-  #define ADDR(t)   (xt0 | (UFP)(IU)(t))
-#else // !E4_X0
-  #define ADDR(t)   (Code::XT0 | (UFP)(IU)(t))
-#endif // XT0_U32
-#define TOK(p)    ((IU)Code::Token((void*)(p)))    /**< address => 32-bit token                 */
 ///
 /// Two address spaces, never mixed:
 ///   code addresses  - absolute 32-bit tokens, stored in threaded code and on the
@@ -75,6 +67,7 @@ alignas(16) static U8 _pmem_buf[E4_PMEM_SZ]; ///< static to ensure alignment
 #define SETJMP()  add_iu(TOK(MEM(POPI())))          /**< data address => branch-target token   */
 #define SCAN(c)   (scan(c, vm.pad, E4_PAD_SZ))
 #define WORD()    (word(vm.pad, E4_PAD_SZ))
+#define TOK(p)    ((IU)Code::Token((void*)(p)))     /**< address => 32-bit token               */
 ///@}
 ///====================================================================
 ///@name Colon word compiler
