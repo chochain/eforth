@@ -634,9 +634,7 @@ constexpr Code g_rom[] = {
     CODE("?",     IU w = POPI(); dot(DOT, CELL(w))),         /// w --
     CODE(",",     DU n = POP(); add_du(n)),                  /// n -- , compile a cell
     CODE("cells", tos = tos * sizeof(DU)),                   /// n -- n'
-    CODE("allot",                                            /// n --
-         IU n = POPI();                                      /// number of bytes
-         for (IU i = 0; i < n; i+=sizeof(DU)) add_du(DU0)),  /// zero padding
+    CODE("allot", int n = POPI(); HERE += n),                /// n --
     CODE("th",    tos = nos + tos * sizeof(DU); FILL()),     /// w i -- w'
     /// @}
 #if DO_MULTITASK
