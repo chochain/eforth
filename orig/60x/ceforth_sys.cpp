@@ -453,48 +453,60 @@ void dict_dump() {
 }
 ///====================================================================
 ///
-///> LVGL / Native Web Formatter API
+///> Native Messaging/LVGL/Javascript Formatter API
 ///
-#if 0
-/// *note see ceforth_sys#_format
-extern "C" { void js_call(const char *ops); }
-void native_api(VM &vm) {                  ///> ( n addr u -- )
-    POP();                                 /// * strlen, not used
-    char fmt_template = (char)MEM(POP());
-    char pad[512];                         /// Fixed: Correctly sized buffer for parameter translation
-    strncpy(pad, fmt_template, sizeof(pad)-1);
-    pad[sizeof(pad)-1] = '\0';
-    for (int i = (int)strlen(pad) - 2; i >= 0; i--) {
-        if (pad[i] == '%') {
-            char type_char = pad[i + 1];
-            char tmp[256] = {0};           /// Fixed: Clean character array allocation block
-            switch (type_char) {
-            case 'd': snprintf(tmp, sizeof(tmp), "%d", (int)UINT(POP())); break;
-            case 'f': snprintf(tmp, sizeof(tmp), "%g", (double)(DU)POP()); break;
-            case 'x': snprintf(tmp, sizeof(tmp), "0x%x", (unsigned int)UINT(POP())); break;
-            case 's': {POP();snprintf(tmp, sizeof(tmp), "%s", (char*)MEM(POP()));} break;
-            case 'p': {
-                unsigned int len = (unsigned int)UINT(POP());
-                unsigned int addr = (unsigned int)UINT(POP());
-                snprintf(tmp, sizeof(tmp), "p %u %u", addr, len);
-            } break;
-            case '%':
-                tmp[0] = '%';
-                tmp[1] = '\0';
-                memmove(&pad[i+1], &pad[i+2], strlen(&pad[i+2])+1);
-                break;
-            default:
-                snprintf(tmp, sizeof(tmp), "%c?", type_char); break;
-            }
-            size_t orig_len = strlen(pad);
-            size_t insert_len = strlen(tmp);
-            if (orig_len - 2 + insert_len < sizeof(pad) - 1) {
-                memmove(&pad[i + insert_len], &pad[i + 2], strlen(&pad[i + 2]) + 1);
-                memcpy(&pad[i], tmp, insert_len);
-            }
+void native_api(VM &vm, const char *fmt, void(*callback)(void *msg)) { ///> ( p1 p2...pn addr u -- )
+    // 1. Scan format string to count specifiers and pop arguments in LIFO order
+    DU args[16];                                ///< for any Logo/Java API call
+    int argc = 0;
+    for (const char *p = fmt; *p; p++) {
+        if (*p == '%' && p[1]) {
+            if (p[1] != '%' && argc < 16) argc++;
+            p++;                                /// * skip specifier char
         }
     }
-    js_call(pad);
+    for (int k = argc - 1; k >= 0; k--) {
+        args[k] = SS.pop();                     /// * top of stack -> last argument
+    }
+
+    // 2. Single forward pass to format into pad cleanly
+    char buf[E4_OBUF_SZ];
+    char *out = buf;
+    char *end = buf + sizeof(buf) - 1;
+    int idx = 0;
+
+    for (const char *p = fmt; *p && out < end; p++) {
+        if (*p != '%' || !p[1]) {               /// skip %%
+            *out++ = *p;
+            continue;
+        }
+        p++;                                    /// Advance to format character
+        int n = 0;
+        switch (*p) {
+        case '%': *out++ = '%';                                                          break;
+        case 'd': n = snprintf(out, end - out, "%d", (int)UINT(args[idx++]));            break;
+        case 'f': n = snprintf(out, end - out, "%g", (double)args[idx++]);               break;
+        case 'x': n = snprintf(out, end - out, "0x%x", (unsigned int)UINT(args[idx++])); break;
+        case 's': {                             /// Forth string on stack: ( addr len )
+            U32 addr = (U32)UINT(args[idx++]);  /// Pushed first -> args[idx]
+            idx++;                              /// Skip len (pushed second -> args[idx+1])
+            n = snprintf(out, end - out, "%s", (const char *)MEM(addr));
+            break;
+        }
+        case 'p': {                             /// Forth buffer/array: ( addr len )
+            U32 addr = (U32)UINT(args[idx++]);
+            U32 len  = (U32)UINT(args[idx++]);
+            n = snprintf(out, end - out, "p %u %u", addr, len);
+            break;
+        }
+        default:
+            n = snprintf(out, end - out, "%c?", *p);
+            break;
+        }
+        if (n > 0) out += (n < end - out) ? n : (end - out);
+    }
+    *out = '\0';
+    
+    callback(buf);
 }
-#endif // LVGL
 
