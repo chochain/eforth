@@ -118,8 +118,8 @@ static const char* _format(DU v, int b, char* buf, int max, int w, char fill=' '
     return &buf[i];
 }
 /// =============================================================
-#define SS        (vm.ss)                  /**< parameter stack (per task)              */
-#define RS        (vm.rs)                  /**< return stack (per task)                 */
+#define SSV        (vm.ss)                 /**< parameter stack (per task)              */
+#define RSV        (vm.rs)                 /**< return stack (per task)                 */
 #define MEM(a)    (MEM0 + (IU)UINT(a))     /**< pointer to address fetched from pmem    */
 #define TONAME(w) (dict[w]->pfa - STRLEN(dict[w]->name))
 
@@ -405,19 +405,19 @@ void words() {
 static int load_dp = 0;
 void load(VM &vm, const char* fn) {
     load_dp++;                           /// * increment depth counter
-    RS.push(*vm.ip);                     /// * save context
-    RS.push(vm.state);
+    RSV.push(*vm.ip);                    /// * save context
+    RSV.push(vm.state);
     vm.state = QUERY;                    /// * nested outer loop parses fresh lines
     forth_include(fn);                   /// * include file
-    vm.state = static_cast<vm_state>(RS.pop());
-    *vm.ip   = UINT(RS.pop());           /// * context restored
+    vm.state = static_cast<vm_state>(RSV.pop());
+    *vm.ip   = UINT(RSV.pop());          /// * context restored
     --load_dp;                           /// * decrement depth counter
 }
 
 void ss_dump(VM &vm) {
     if (load_dp) return;                 /// * skip when including file
     
-    for (int i=0; i<SS.idx; i++) {
+    for (int i=0; i<SSV.idx; i++) {
         char tmp[66];
         fout("%s ", _format(SS[i], *MEM(vm.base), tmp, sizeof(tmp), 0));
     }
@@ -466,7 +466,7 @@ void native_api(VM &vm, const char *fmt, void(*callback)(void *msg)) { ///> ( p1
         }
     }
     for (int k = argc - 1; k >= 0; k--) {
-        args[k] = SS.pop();                     /// * top of stack -> last argument
+        args[k] = SSV.pop();                    /// * top of stack -> last argument
     }
 
     // 2. Single forward pass to format into pad cleanly
