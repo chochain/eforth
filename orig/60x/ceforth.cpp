@@ -194,6 +194,8 @@ void s_quote(XT_REFS, bool dotq=false) {
 ///          * 32-bit Param pointer   Ir/Dr = 3.2M/0.9M (899ms)
 ///          * 32-bit Param ref       Ir/Dr = 3.1M/0.8M (843ms)
 ///
+#define SYNC(g) SPILL(); { g; } RELOAD()
+
 E4_CC XT_RET doSTOP(XT_ARGS) {
     if (vm.state == RUN) VM_IDLE(vm); /// * RUN -> QUERY (shell/session) or STOP (task)
 #if E4_TRAMP
@@ -227,10 +229,6 @@ E4_CC XT_RET doPAUSE(XT_ARGS) {
     return NULL;
 #endif // E4_TRAMP
 }
-#define SYNC(g)                                            \
-    SPILL();                                               \
-    { g; }                                                 \
-    RELOAD()
 
 #if USE_PTHREAD
 #define WAIT_FOR(cond) while(!(cond)) delay(1)
@@ -253,7 +251,6 @@ E4_CC XT_RET doPAUSE(XT_ARGS) {
 #endif // USE_PTHREAD
 
 #else  // !DO_MULTITASK
-#define SYNC(g)     { g; }
 #define WAIT_FOR(cond)
 #define JMP_YIELD() JMP()
 
