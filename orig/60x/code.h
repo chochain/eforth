@@ -13,10 +13,13 @@
 ///@{
 #if XT0_U32
   #define NEXT_FP  ((FPTR)(UFP)(*ip++))
+  #define ADDR(t)  ((UFP)(IU)(t))                 /**< 32-bit token => address (the only place XT0 appears) */
 #elif E4_XT0
   #define NEXT_FP  ((FPTR)(xt0 | (UFP)(*ip++)))
+  #define ADDR(t)  (xt0 | (UFP)(IU)(t))
 #else // !E4_XT0
   #define NEXT_FP  ((FPTR)(Code::XT0 | (UFP)(*ip++)))
+  #define ADDR(t)  (Code::XT0 | (UFP)(IU)(t))
 #endif // XT0_U32
 ///@}
 ///@name Code class
