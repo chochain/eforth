@@ -145,6 +145,15 @@ typedef int32_t         DU;
 #define PASS      NPAS
 #endif // E4_RTOP
 
+#ifndef XT0_U32
+  #if __SIZEOF_POINTER__ == 8
+  #define XT0_U32  0      /** 64-bit: build with -DXT0_U32=1 -no-pie to fold XT0 */
+  #else 
+  #define XT0_U32  1      /** 32-bit target: pointers are already tokens         */
+  #endif
+#endif // XT0_U32
+#define XT0_MSK  0xFFFFFFFF00000000ULL
+
 #if defined(__clang__) && __has_attribute(preserve_none) && (defined(__x86_64__) || defined(__aarch64__))
   #define E4_CC       __attribute__((preserve_none))
 #else

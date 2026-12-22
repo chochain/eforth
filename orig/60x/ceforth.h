@@ -4,15 +4,6 @@
 #include <stdint.h>     // uintxx_t
 #include "config.h"     // configuation and cross-platform support
 
-#ifndef XT0_U32
-  #if __SIZEOF_POINTER__ == 8
-  #define XT0_U32  0      /** 64-bit: build with -DXT0_U32=1 -no-pie to fold XT0 */
-  #else 
-  #define XT0_U32  1      /** 32-bit target: pointers are already tokens         */
-  #endif
-#endif // XT0_U32
-#define XT0_MSK  0xFFFFFFFF00000000ULL
-
 using namespace std;
 ///
 /// array class template (so we don't have dependency on C++ STL)
