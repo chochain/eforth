@@ -10,12 +10,12 @@
 #define CC_DEBUG        1               /**< debug level 0|1|2      */
 #define CASE_SENSITIVE  1               /**< word case sensitive    */
 #define USE_FLOAT       0               /**< support floating point */
-#define DO_MULTITASK    1               /**< support multitasking   */
-#ifdef COOP
-#define USE_PTHREAD     0               /**< pthread or cooperative */
-#else  // !COOP
-#define USE_PTHREAD     (DO_MULTITASK)
-#endif // COOP
+#define DO_MULTITASK    0               /**< support multitasking   */
+#if DO_MULTITASK && !defined(COOP)
+#define USE_PTHREAD     1               /**< pthread or cooperative */
+#else  // !(DO_MULTITASK && !defined(COOP))
+#define USE_PTHREAD     0
+#endif // DO_MULTITASK && !defined(COOP)
 ///@}
 ///@name Memory block configuation
 ///@{
