@@ -350,6 +350,12 @@ void CALL(VM &vm, const Code &c) {
     }
     else launch(vm, c.xt, gStop);   /// * primitive: run it, then NEXT lands on doSTOP
 }
+///
+/// Message passing API example
+///
+void api_call(void *ptr) {
+    printf("api: %s\n", (char*)ptr);
+}
 
 ///====================================================================
 ///
@@ -719,6 +725,10 @@ constexpr Code g_rom[] = {
     /// @}
     /// @defgroup OS ops
     /// @{
+    CODE("api",
+         POP();                                             /// * pop off string len
+         const char *addr = (const char*)MEM(POP());        /// * address to mem buffer
+         SYNC(native_api(vm, addr, api_call))),
     IMMD("include",                                         /// include an OS file
          const char *f = WORD(); SYNC(load(vm, f))),  
     CODE("included",                                        /// include file spec on stack
