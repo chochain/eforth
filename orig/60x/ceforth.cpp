@@ -605,30 +605,36 @@ constexpr Code g_rom[] = {
          add_iu(0)),
     IMMD("does>",  add_xt("_does>")),
     IMMD("to",                                       /// alter the value of a VALUE: 3 to x
-         const Code *w = find(WORD());
-         if (!w) return NULL;
-         if (!w->is_udf() ||
-             *(IU*)w->xt != TOK(find("_val")->xt)) { /// check indeed a VALUE
-             pstr(w->name); pstr(" is a CONSTANT", CR);
-             if (vm.compile) vm.compile = false;
-             return NULL;
+         const char *nm = WORD();
+         const Code *w  = find(nm);
+         if (!w) {
+             pstr(nm); pstr("? ", CR);
+             vm.compile = false;
          }
-         IU addr = DALIGN(OFF(w->pfa) + sizeof(IU)); /// offset of the DU cell after _val
-         if (vm.compile) {
-             add_xt("_lit");
-             add_du(addr);                           /// note: _lit reads a DU cell, not IU
-             add_xt("_to");
+         else if (!w->is_udf() ||
+                  *(IU*)w->xt != TOK(find("_val")->xt)) {
+             pstr(w->name); pstr(" is not a VALUE", CR);
+             vm.compile = false;
          }
-         else CELL(addr) = POP()),
+         else {
+             IU addr = DALIGN(OFF(w->pfa) + sizeof(IU));
+             if (vm.compile) {
+                 add_xt("_lit");
+                 add_du(addr);
+                 add_xt("_to");
+             }
+             else CELL(addr) = POP();
+         }),
     IMMD("is",              /// ' y is x             /// alias a word, i.e. ' y is x
          const Code *w = find(WORD());
-         if (!w) return NULL;
-         if (vm.compile) {
-             add_xt("_lit");
-             add_iu(TOK(w->xt));                     /// save token on stack
-             add_xt("_is");                          /// runtime: ( addr tok -- )
-         }
-         else ICELL(POPI()) = TOK(w->xt)),
+         if (w) {
+             if (vm.compile) {
+                 add_xt("_lit");
+                 add_iu(TOK(w->xt));                     /// save token on stack
+                 add_xt("_is");                          /// runtime: ( addr tok -- )
+             }
+             else ICELL(POPI()) = TOK(w->xt);
+         }),
     ///
     /// be careful with memory access, especially BYTE because
     /// it could make access misaligned which slows the access speed by 2x
