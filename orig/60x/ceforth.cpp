@@ -361,11 +361,12 @@ constexpr Code g_rom[] = {
          RPUSH((DU)TOK(ip));                         /// * return address
          ip = w),
     CODE("_;",      ip = XT(RPOP())),                ///< EXIT
-    CODE("_lit",                                     ///< doconst
+    CODE("_lit",                                     ///< doCONST
          DU v = *(DU*)ip;
          ip += sizeof(DU)/sizeof(IU);                /// * should DU/IU size different
          PUSH(v)),  /// doconst
-    CODE("_var",    PUSH(OFF(ip)); UNNEST()),
+    CODE("_val",    PUSH(CELL(OFF(ip))); UNNEST()),  /// doVALUE
+    CODE("_var",    PUSH(OFF(ip)); UNNEST()),        /// doVARIABLE
     CODE("_str",
          U16 len = *(U16*)ip;                        /// 2-byte length
          char *str = (char*)ip + sizeof(U16);
@@ -399,8 +400,8 @@ constexpr Code g_rom[] = {
     CODE("_for", RPUSH(POP())),
     CODE("_do",                                      /// ( limit start -- )
          DU t = POP(); DU n = POP(); RPUSH(n); RPUSH(t)),
-    CODE("_is",                                      /// runtime of compiled "is" ( addr tok -- )
-         IU t = POPI(); ICELL(POPI()) = t),
+    CODE("_to", IU i = POPI(); CELL(i) = POP()),     /// runtime of compiled "to" ( n addr -- )
+    CODE("_is", IU t = POPI(); ICELL(POPI()) = t),   /// runtime of compiled "is" ( addr tok -- )
     ///
     /// @defgroup Stack ops
     /// @brief - opcode sequence can be changed below this line
@@ -583,6 +584,10 @@ constexpr Code g_rom[] = {
          add_xt("_lit");                             /// dovar (+parameter field)
          add_du(POP());
          add_xt("_;")),
+    CODE("value",
+         def_word(WORD());
+         add_xt("_val");
+         add_du(POP())),
     IMMD("postpone",  const Code *w = find(WORD()); if (w) add_w(w)),
     CODE("immediate", dict[-1]->imm()),              /// set immediate flag
     CODE("exit",    UNNEST()),                       /// early exit the colon word
@@ -599,29 +604,31 @@ constexpr Code g_rom[] = {
          add_xt("_vbran");                            /// bran + offset field
          add_iu(0)),
     IMMD("does>",  add_xt("_does>")),
-    IMMD("to",                                       /// alter the value of a constant, i.e. 3 to x
-         if (vm.compile) {
-             const Code *w = find(WORD());           /// constant addr
-             if (w) {
-                 add_xt("_lit");
-                 add_iu(OFF(w->pfa));                /// push body address (no _: wrapper)
-                 add_xt("to");                       /// encode to opcode
-             }
+    IMMD("to",                                       /// alter the value of a VALUE: 3 to x
+         const Code *w = find(WORD());
+         if (!w) return NULL;
+         if (!w->is_udf() ||
+             *(IU*)w->xt != TOK(find("_val")->xt)) { /// check indeed a VALUE
+             pstr(w->name); pstr(" is a CONSTANT", CR);
+             if (vm.compile) vm.compile = false;
+             return NULL;
          }
-         else {
-             IU i = POPI() + sizeof(IU);             /// calculate address to memory
-             CELL(DALIGN(i)) = POP();                /// update constant
-         }),
+         IU addr = DALIGN(OFF(w->pfa) + sizeof(IU)); /// offset of the DU cell after _val
+         if (vm.compile) {
+             add_xt("_lit");
+             add_du(addr);                           /// note: _lit reads a DU cell, not IU
+             add_xt("_to");
+         }
+         else CELL(addr) = POP()),
     IMMD("is",              /// ' y is x             /// alias a word, i.e. ' y is x
          const Code *w = find(WORD());
-         if (w) {
-             if (vm.compile) {
-                 add_xt("_lit");
-                 add_iu(TOK(w->xt));                 /// save token on stack
-                 add_xt("_is");                      /// runtime: ( addr tok -- )
-             }
-             else ICELL(POPI()) = TOK(w->xt);
-         }),
+         if (!w) return NULL;
+         if (vm.compile) {
+             add_xt("_lit");
+             add_iu(TOK(w->xt));                     /// save token on stack
+             add_xt("_is");                          /// runtime: ( addr tok -- )
+         }
+         else ICELL(POPI()) = TOK(w->xt)),
     ///
     /// be careful with memory access, especially BYTE because
     /// it could make access misaligned which slows the access speed by 2x
