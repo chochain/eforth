@@ -387,17 +387,17 @@ constexpr Code g_rom[] = {
          UNNEST()),
     CODE("_next",
          if (GT(RTOP -= DU1, -DU1)) { JMP_YIELD(); } ///> loop done? no, loop back
-         else { RDROP(1); ip++; }),                  /// * yes, bail!
+         else { RDROP(2); ip++; }),                  /// * yes, bail!
     CODE("_loop",
          if (GT(RTOP2, RTOP += DU1)) { JMP_YIELD(); }///> loop done? no, loop back
-         else { RDROP(2); ip++; }),                  /// * pop off counters
+         else { RDROP(2); ip++; }),                  /// * yes, drop counter + dummy limit
     CODE("_bran", JMP()),                            ///< unconditional jmp
     CODE("_0bran",if (ZEQ(POP())) JMP(); else ip++), /// conditional jmp
     CODE("_vbran",
          IU tgt = *ip;                               /// * does> target token (0 if none)
          PUSH(OFF(ip + 1));                          /// * put param addr on tos
          if (tgt) ip = XT(tgt); else UNNEST()),      /// * jump to does> body, or return
-    CODE("_for", RPUSH(POP())),
+    CODE("_for", RPUSH(0); RPUSH(POP())),            ///< push dummy limit + counter
     CODE("_do",                                      /// ( limit start -- )
          DU t = POP(); DU n = POP(); RPUSH(n); RPUSH(t)),
     CODE("_to", IU i = POPI(); CELL(i) = POP()),     /// runtime of compiled "to" ( n addr -- )
@@ -559,6 +559,7 @@ constexpr Code g_rom[] = {
     /// @{
     IMMD("do" ,     add_xt("_do"); PUSH(HERE)),      /// do ( -- here )
     CODE("i",       PUSH(RTOP)),
+    CODE("j",       PUSH(rp[-3])),
     CODE("leave",   RDROP(2); UNNEST()),             /// NOTE: exits the word, not just the loop
     IMMD("loop",    add_xt("_loop"); SETJMP()),      /// loop ( here -- )
     /// @}
