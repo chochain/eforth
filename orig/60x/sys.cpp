@@ -309,6 +309,7 @@ static const struct { const char *name; see_op op; } SEE_OP[] = {
     { "_dotq", DOTQ  },                     ///< [_dotq][len16, chars, 0, pad]
     { "_bran", BRAN  }, { "_0bran", BRAN }, ///< [op][target token]
     { "_next", BRAN  }, { "_loop",  BRAN },
+    { "_do",   BRAN  },
 };
 static see_op get_op(const Code *c) {
     for (const auto &o : SEE_OP) {
