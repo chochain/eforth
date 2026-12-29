@@ -562,7 +562,8 @@ constexpr Code g_rom[] = {
     IMMD("do" ,                                      /// do ( -- leave_here loop_here )
          add_xt("_do");
          PUSH(HERE);                                 /// save leave target patch slot
-         add_iu(0)),                                 /// save loop body start
+         add_iu(0);
+         PUSH(HERE)),                                /// save loop body start
     CODE("i",       PUSH(RTOP)),
     CODE("j",       PUSH(rp[-4])),
     CODE("leave",   RDROP(2); ip = XT(RPOP())),      /// NOTE: exits the word, not just the loop
