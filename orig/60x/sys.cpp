@@ -304,6 +304,7 @@ static const struct { const char *name; see_op op; } SEE_OP[] = {
     { "_;",    EXIT  },                     ///< end of word
     { "_lit",  LIT   },                     ///< [_lit][value]
     { "_var",  VAR   },                     ///< [_var][data...]
+    { "_val",  VAR   },                     ///< [_val][value]
     { "_vbran",VBRAN },                     ///< [vbran][does> token][data...]
     { "_str",  STR   },                     ///< [_str][len16, chars, 0, pad]
     { "_dotq", DOTQ  },                     ///< [_dotq][len16, chars, 0, pad]
