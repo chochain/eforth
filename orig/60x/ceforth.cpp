@@ -806,6 +806,8 @@ void dict_validate() {
 ///> ForthVM - Outer interpreter
 ///
 DU2 parse_number(const char *idiom, int base, int *err) {
+    int neg = 0;
+    if (*idiom == '-') { neg = 1; idiom++; }
     switch (*idiom) {                        ///> base override
     case '%': base = 2;  idiom++; break;
     case '&':
@@ -822,7 +824,7 @@ DU2 parse_number(const char *idiom, int base, int *err) {
     DU2 n = static_cast<DU2>(strtoll(idiom, &p, base));
 #endif // USE_FLOAT
     if (errno || *p != '\0') *err = 1;
-    return n;
+    return neg ? -n : n;
 }
 
 void forth_core(VM& vm, const char *idiom) {     ///> aka QUERY
