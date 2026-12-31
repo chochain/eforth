@@ -173,7 +173,7 @@ typedef int32_t         DU;
 ///@}
 ///@name short-hand for parameter listing
 ///@{
-class VM;
+struct VM;
 
 #if defined(__clang__) && __has_attribute(preserve_none) && (defined(__x86_64__) || defined(__aarch64__))
   #define E4_CC       __attribute__((preserve_none))
