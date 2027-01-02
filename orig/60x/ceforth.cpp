@@ -924,10 +924,8 @@ int forth_vm(const char *line, void(*hook)(int, const char*)) {
             if (vm.state == STOP) break; /// * bye
         }
     }
-    if (!vm.compile) {
-        ss_dump(vm);
-        pstr("ok", CR);
-    }
+    if (!vm.compile) ss_dump(vm);
+
     FORTH_UNLOCK(vm.compile);
     
     return vm.state == STOP;             /// * shell ended (bye)
