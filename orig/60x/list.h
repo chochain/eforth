@@ -1,7 +1,7 @@
 #ifndef __EFORTH_SRC_LIST_H
 #define __EFORTH_SRC_LIST_H
 #include <type_traits>
-#include <stdexcept>
+#include <new>
 
 #ifndef _INLINE_
 #define _INLINE_        __attribute__((always_inline))
