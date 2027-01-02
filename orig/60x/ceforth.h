@@ -1,10 +1,17 @@
 #ifndef __EFORTH_SRC_CEFORTH_H
 #define __EFORTH_SRC_CEFORTH_H
 #include <stdio.h>
+#include <iostream>
+#include <cinttypes>    // PRIX64
 #include "vm.h"         // virtual machine
 #include "code.h"       // class to hold dictionary entry
 
 using namespace std;
+
+#if !USE_PTHREAD
+extern  VM       _vm0;                      ///< defined in task.cpp
+#define vm       (_vm0)                     /** statically allocated */
+#endif // !USE_PTHREAD
 ///
 ///@name data stack access macros
 ///@{
@@ -13,10 +20,9 @@ using namespace std;
 #define SP        (vm.ss.idx)
 #define RP        (vm.rs.idx)
 #define IP        (vm.ip)
-#define TOS       (sp[-1])                 /**< top of stack (memory shadow slot)       */
-#define NOS       (sp[-2])                 /**< next of stack                           */
-#define OS3       (sp[-3])                 /**< 3rd of stack in memory                  */
-#define OS4       (sp[-4])                 /**< 4th of stack in memory                  */
+#define PIC(n)    (sp[-(n)])
+#define TOS       (PIC(1))                 /**< top of stack (memory shadow slot)       */
+#define NOS       (PIC(2))                 /**< next of stack                           */
 #define DEPTH     ((int)(sp - SS))         /**< number of items on stack                */
 ///@}
 ///@name return stack access macros
@@ -24,8 +30,8 @@ using namespace std;
 #if E4_RTOP                                /** return stack pointer cached in a register  */
 #define RPUSH(x)   (*rp++ = (x))
 #define RPOP()     (*--rp)
-#define RTOP       (rp[-1])
-#define RTOP2      (rp[-2])
+#define RPIC(n)    (rp[-(n)])
+#define RTOP       (RPIC(1))
 #define RDROP(n)   (rp -= (n))
 #define RDEPTH     ((int)(rp - RS))
 #define RRESET()   (rp = RS)
@@ -34,8 +40,8 @@ using namespace std;
 #else // E4_RTOP                           /** RS/RP live in the VM struct (memory)       */
 #define RPUSH(x)   (RS[RP++] = (x))
 #define RPOP()     (RS[--RP])
-#define RTOP       (RS[RP-1])
-#define RTOP2      (RS[RP-2])
+#define RPIC(n)    (RS[RP-(n)])
+#define RTOP       (RPIC(1))
 #define RDROP(n)   (RP -= (n))
 #define RDEPTH     (RP)
 #define RRESET()   (RP = 0)
@@ -92,7 +98,7 @@ void forth_init();
 void forth_teardown();
 void forth_core(VM &vm, const char *idiom);
 int  forth_vm(const char *cmd, void(*hook)(int, const char*)=nullptr);
-void forth_include(const char *fn);       /// load external Forth script
+int  forth_include(const char *fn);       /// load external Forth script
 void outer(istream &in);                  ///< Forth outer loop
 ///@}
 ///@name Compiler Engine methods
