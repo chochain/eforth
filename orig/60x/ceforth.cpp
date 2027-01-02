@@ -277,7 +277,7 @@ static void run(XT_ARGS) {
 static void run(XT_ARGS) {            ///< reference C trampoline
     while (ip) {
         FPTR fp = NEXT_FP;            /// * consumes *ip++
-        Ret  r  = fp(ip, sp, PASS, vm);
+        Ret  r  = fp(XT_PASS);
         ip = r.ip;  sp = r.sp;  tos = r.tos;
 #if E4_RTOP
         rp = r.rp;
@@ -302,18 +302,14 @@ static _INLINE_ void launch(VM &vm, FPTR fp, IU *ip) {
 #if E4_NOS
     DU  nos  = NOS;
 #endif // E4_NOS
+    
 #if E4_RTOP
     DU *rp   = RS + RP;
 #endif // E4_RTOP
-
+    
 #if E4_TRAMP
     Ret r = fp(XT_PASS);            /// * trampoline record
-#if E4_RTOP
-    run(r.ip, r.sp, r.tos, r.rp, vm);
-#else  // !E4_RTOP
-    run(r.ip, r.sp, r.tos, vm);
-#endif // E4_RTOP
-    
+    run(XT_PASR);
 #else  // !E4_TRAMP
     fp(XT_PASS);                    /// * the whole word chain runs by tail calls;
                                     /// * doSTOP returns
@@ -389,7 +385,7 @@ constexpr Code g_rom[] = {
          if (GT(RTOP -= DU1, -DU1)) { JMP_YIELD(); } ///> loop done? no, loop back
          else { RDROP(1); ip++; }),                  /// * yes, bail!
     CODE("_loop",
-         if (GT(RTOP2, RTOP += DU1)) { JMP_YIELD(); }///> loop done? no, loop back
+         if (GT(RPIC(2), RTOP += DU1)) { JMP_YIELD(); } ///> loop done? no, loop back
          else { RDROP(3); ip++; }),                  /// * pop off (leave_tgt, limit, index)
     CODE("_bran", JMP()),                            ///< unconditional jmp
     CODE("_0bran",if (ZEQ(POP())) JMP(); else ip++), /// conditional jmp
@@ -412,20 +408,20 @@ constexpr Code g_rom[] = {
     CODE("drop",    POP()),
     CODE("over",    DU v = nos; PUSH(v)),
     CODE("swap",    std::swap(tos, nos)),
-    CODE("rot",     DU n = OS3; DU m = nos; OS3 = m; nos = tos; tos = n),
-    CODE("-rot",    DU n = tos; tos = nos; nos = OS3; OS3 = n),
+    CODE("rot",     DU n = PIC(3); DU m = nos; PIC(3) = m; nos = tos; tos = n),
+    CODE("-rot",    DU n = tos; tos = nos; nos = PIC(3); PIC(3) = n),
     CODE("pick",    int i = (int)UINT(tos); tos = i ? sp[-2 - i] : nos),
-    CODE("nip",     nos = OS3; sp--),
+    CODE("nip",     nos = PIC(3); sp--),
     CODE("?dup",    if (!ZEQ(tos)) { DU v = tos; PUSH(v); }),
     /// @}
     /// @defgroup Stack ops - double
     /// @{
     CODE("2dup",    DU v1 = nos; DU v2 = tos; PUSH(v1); PUSH(v2)),
     CODE("2drop",   POP(); POP()),
-    CODE("2over",   DU v1 = OS4; DU v2 = OS3; PUSH(v1); PUSH(v2)),
+    CODE("2over",   DU v1 = PIC(4); DU v2 = PIC(3); PUSH(v1); PUSH(v2)),
     CODE("2swap",
          DU v1 = tos; DU v2 = nos;
-         tos = OS3; nos = OS4; OS3 = v1; OS4 = v2),
+         tos = PIC(3); nos = PIC(4); PIC(3) = v1; PIC(4) = v2),
     /// @}
     /// @defgroup ALU ops
     /// @{
@@ -435,12 +431,16 @@ constexpr Code g_rom[] = {
     CODE("/",       ALU(/)),
     CODE("mod",     ALU(%)),
     CODE("*/",                                       ///< ( a b c -- a*b/c )
-         DU2 n = (DU2)nos * OS3; tos = (DU)(n / tos); sp -= 2; nos = NOS),
+         DU2 n = (DU2)nos * PIC(3);
+         tos = (DU)(n / tos);
+         sp -= 2; nos = NOS),
     CODE("/mod",
          DU n = nos; DU t = tos; DU m = MOD(n, t);
          nos = m; tos = INT(n / t)),
     CODE("*/mod",                                    ///< ( a b c -- (a*b)%c )
-         DU2 n = (DU2)OS3; n *= nos; DU2 t = tos; DU m = MOD(n, t); DU q = INT(n / t);
+         DU2 n = (DU2)PIC(3); n *= nos;
+         DU2 t = tos;
+         DU  m = MOD(n, t); DU q = INT(n / t);
          sp--; nos = m; tos = q),                    /// sp-- first: nos may live in memory
     CODE("and",     UALU(&)),
     CODE("or",      UALU(|)),
@@ -565,7 +565,7 @@ constexpr Code g_rom[] = {
          add_iu(0);
          PUSH(HERE)),                                /// save loop body start
     CODE("i",       PUSH(RTOP)),
-    CODE("j",       PUSH(rp[-4])),
+    CODE("j",       PUSH(RPIC(4))),
     CODE("leave",   RDROP(2); ip = XT(RPOP())),      /// NOTE: exits the word, not just the loop
     CODE("unloop",  RDROP(3)),                       /// drop DO...LOOP 3-cell frame
     IMMD("loop",                                     /// loop ( leave_here loop_here -- )
@@ -737,6 +737,7 @@ constexpr Code g_rom[] = {
     /// @}
     /// @defgroup OS ops
     /// @{
+    CODE("mstat", mem_stat()),
     CODE("api",
          POP();                                             /// * pop off string len
          const char *addr = (const char*)MEM(POP());        /// * address to mem buffer
@@ -923,8 +924,10 @@ int forth_vm(const char *line, void(*hook)(int, const char*)) {
             if (vm.state == STOP) break; /// * bye
         }
     }
-    if (!vm.compile) ss_dump(vm);
-    
+    if (!vm.compile) {
+        ss_dump(vm);
+        pstr("ok", CR);
+    }
     FORTH_UNLOCK(vm.compile);
     
     return vm.state == STOP;             /// * shell ended (bye)
