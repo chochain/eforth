@@ -10,7 +10,7 @@ using namespace std;
 
 #if !USE_PTHREAD
 extern  VM       _vm0;                      ///< defined in task.cpp
-#define vm       (_vm0)                     /** statically allocated */
+#define vm       _vm0                       /** statically allocated */
 #endif // !USE_PTHREAD
 ///
 ///@name data stack access macros
