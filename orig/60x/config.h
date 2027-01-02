@@ -7,7 +7,6 @@
 ///
 ///@name Conditional compililation options
 ///@}
-#define APP_VERSION     "weForth v6.0"
 #define CC_DEBUG        1               /**< debug level 0|1|2      */
 #define CASE_SENSITIVE  1               /**< word case sensitive    */
 #define USE_FLOAT       0               /**< support floating point */
@@ -187,15 +186,15 @@ struct VM;
 #endif // E4_RTOP
 
 #if USE_PTHREAD
-#define VARGS     NARG, DU *rp, VM &vm
-#define VREFS     NREF, DU *&rp, VM &vm
-#define VPASS     NPAS, rp, vm
-#define VPASR     NPAR, r.rp, vm
+#define VARGS     ARGS, VM &vm
+#define VREFS     REFS, VM &vm
+#define VPASS     PASS, vm
+#define VPASR     PASR, vm
 #else // USE_PTHREAD
-#define VARGS     NARG, DU *rp
-#define VREFS     NREF, DU *&rp
-#define VPASS     NPAS, rp
-#define VPASR     NPAR, r.rp
+#define VARGS     ARGS
+#define VREFS     REFS
+#define VPASS     PASS
+#define VPASR     PASR
 #endif // USE_PTHREAD
 
 #if E4_XT0
