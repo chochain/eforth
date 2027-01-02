@@ -797,7 +797,7 @@ void dict_validate() {
     if ((UFP)doSTOP > max) max = (UFP)doSTOP;
     U64 off = max - Code::XT0;
 
-    LOG("XT0: 0x%zx, OFF: 0x%zx\n", Code::XT0, off);
+    LOG("XT0: 0x%zx, OFF: 0x%" PRIX64 "\n", Code::XT0, off);
     if (off > 0xFFFFFFFFULL)
         ERR("Execution memory space exceeds 32-bit offset limits!");
 }
