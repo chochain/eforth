@@ -7,10 +7,12 @@
 ///
 ///@name Conditional compililation options
 ///@}
+#define APP_VERSION     "weForth v6.0"
 #define CC_DEBUG        1               /**< debug level 0|1|2      */
 #define CASE_SENSITIVE  1               /**< word case sensitive    */
 #define USE_FLOAT       0               /**< support floating point */
 #define DO_MULTITASK    0               /**< support multitasking   */
+#define DO_WASM         __EMSCRIPTEN__  /**< for WASM output        */
 #if DO_MULTITASK && !defined(COOP)
 #define USE_PTHREAD     1               /**< pthread or cooperative */
 #else  // !(DO_MULTITASK && !defined(COOP))
@@ -30,9 +32,9 @@
 #define USER_AREA       (ALIGN16(E4_VM_POOL_SZ))
 ///@}
 ///@name macro to string
-#define _MAC2S(x)     #x
-#define MAC2S(x)      _MAC2S(x)
-#define E4_CONFIG     "TRAMP=" MAC2S(E4_TRAMP) " NOS=" MAC2S(E4_NOS) " RTOP=" MAC2S(E4_RTOP)
+#define _MAC2S(x)       #x
+#define MAC2S(x)        _MAC2S(x)
+#define E4_CONFIG       "TRAMP=" MAC2S(E4_TRAMP) " NOS=" MAC2S(E4_NOS) " RTOP=" MAC2S(E4_RTOP)
 ///@}
 ///@name Logical units (instead of physical) for type check and portability
 ///@{
@@ -45,14 +47,15 @@ typedef uintptr_t       UFP;   ///< function pointer as integer
 typedef uint32_t        IU;    ///< instruction pointer unit
 
 #include <cmath>
+#define INT(v)          (static_cast<S32>(v))
+#define UINT(v)         (static_cast<U32>(v))
+
 #if USE_FLOAT
 typedef double          DU2;
 typedef float           DU;
 #define DU0             0.0f
 #define DU1             1.0f
 #define DU_EPS          0.00001f
-#define INT(v)          (static_cast<S32>(v))
-#define UINT(v)         (static_cast<U32>(v))
 #define MOD(m,n)        ((DU)fmodf(m,n))
 #define ABS(v)          (fabsf(v))
 #define ZEQ(v)          (ABS(v) < DU_EPS)
@@ -68,8 +71,6 @@ typedef int32_t         DU;
 #define DU0             0
 #define DU1             1
 #define DU_EPS          0
-#define INT(v)          (static_cast<S32>(v))
-#define UINT(v)         (static_cast<U32>(v))
 #define MOD(m,n)        ((m) % (n))
 #define ABS(v)          (abs(v))
 #define ZEQ(v)          ((v)==DU0)
@@ -93,7 +94,7 @@ typedef int32_t         DU;
 ///              AAPCS (ARM) has only r0-r3, so a 5th arg goes via the stack;
 ///              the trampoline returns 4 registers, so it has no room for nos.
 ///  E4_RTOP  1: return-stack pointer travels in a register too (one more argument).
-///              x86-64 SysV has 6 arg regs, RISC-V 8, 
+///              x86-64 SysV has 6 arg regs, RISC-V 8,
 ///           0: ARM only 4, so it won't fit.
 ///@{
 #ifndef E4_TRAMP
@@ -123,33 +124,11 @@ typedef int32_t         DU;
 #if E4_TRAMP && E4_NOS
   #error "E4_TRAMP needs E4_NOS=0"
 #endif
-///@}
-///@name compilation flags for trampoline/tailcall control
-///@{
-#if E4_NOS
-#define NARG      DU tos, DU nos
-#define NREF      DU &tos, DU &nos
-#define NPAS      tos, nos
-#else  // E4_NOS
-#define NARG      DU tos
-#define NREF      DU &tos
-#define NPAS      tos
-#endif // E4_NOS
-
-#if E4_RTOP
-#define ARGS      NARG, DU *rp
-#define REFS      NREF, DU *&rp
-#define PASS      NPAS, rp
-#else // E4_RTOP
-#define ARGS      NARG
-#define REFS      NREF
-#define PASS      NPAS
-#endif // E4_RTOP
 
 #ifndef XT0_U32
   #if __SIZEOF_POINTER__ == 8
   #define XT0_U32  0      /** 64-bit: build with -DXT0_U32=1 -no-pie to fold XT0 */
-  #else 
+  #else
   #define XT0_U32  1      /** 32-bit target: pointers are already tokens         */
   #endif
 #endif // XT0_U32
@@ -180,15 +159,55 @@ struct VM;
 #else
   #define E4_CC
 #endif
+///@}
+///@name compilation flags for trampoline/tailcall control
+///@{
+#if E4_NOS
+#define NARG      DU tos, DU nos
+#define NREF      DU &tos, DU &nos
+#define NPAS      tos, nos
+#define NPAR      r.tos, r.nos
+#else  // E4_NOS
+#define NARG      DU tos
+#define NREF      DU &tos
+#define NPAS      tos
+#define NPAR      r.tos
+#endif // E4_NOS
+
+#if E4_RTOP
+#define ARGS      NARG, DU *rp
+#define REFS      NREF, DU *&rp
+#define PASS      NPAS, rp
+#define PASR      NPAR, r.rp
+#else // E4_RTOP
+#define ARGS      NARG
+#define REFS      NREF
+#define PASS      NPAS
+#define PASR      NPAR
+#endif // E4_RTOP
+
+#if USE_PTHREAD
+#define VARGS     NARG, DU *rp, VM &vm
+#define VREFS     NREF, DU *&rp, VM &vm
+#define VPASS     NPAS, rp, vm
+#define VPASR     NPAR, r.rp, vm
+#else // USE_PTHREAD
+#define VARGS     NARG, DU *rp
+#define VREFS     NREF, DU *&rp
+#define VPASS     NPAS, rp
+#define VPASR     NPAR, r.rp
+#endif // USE_PTHREAD
 
 #if E4_XT0
-#define XT_ARGS    IU *ip, DU *sp, ARGS, VM &vm, UFP xt0
-#define XT_REFS    IU *&ip, DU *&sp, REFS, VM &vm, UFP xt0
-#define XT_PASS    ip, sp, PASS, vm, xt0
-#else // !E4_XT0
-#define XT_ARGS    IU *ip, DU *sp, ARGS, VM &vm           /** word signature      */
-#define XT_REFS    IU *&ip, DU *&sp, REFS, VM &vm         /** helper by reference */
-#define XT_PASS    ip, sp, PASS, vm                       /** forward as-is       */
+#define XT_ARGS    IU *ip, DU *sp, VARGS, UFP xt0
+#define XT_REFS    IU *&ip, DU *&sp, VREFS, UFP xt0
+#define XT_PASS    ip, sp, VPASS, xt0
+#define XT_RPAS    r.ip, r.sp, VPASR, xt0
+#else // E4_XT0
+#define XT_ARGS    IU *ip, DU *sp, VARGS
+#define XT_REFS    IU *&ip, DU *&sp, VREFS
+#define XT_PASS    ip, sp, VPASS
+#define XT_PASR    r.ip, r.sp, VPASR
 #endif // E4_XT0
 ///@}
 ///@name return types for trampoline/tailcall control
@@ -217,7 +236,7 @@ typedef XT_RET     (E4_CC *FPTR)(XT_ARGS); ///< trampoline or tail-call (returns
 ///@name Inline & Alignment macros
 ///@{
 #include <cstring>
-#pragma GCC optimize("align-functions=4")    // we need fn alignment
+//#pragma GCC optimize("align-functions=4")    // we need fn alignment
 #define _INLINE_        __attribute__((always_inline))
 #define ALIGN2(sz)      ((sz) + (-(sz) & 0x1))
 #define ALIGN4(sz)      ((sz) + (-(sz) & 0x3))
@@ -244,6 +263,31 @@ typedef XT_RET     (E4_CC *FPTR)(XT_ARGS); ///< trampoline or tail-call (returns
         #define  delay(ms)      vTaskDelay(pdMS_TO_TICKS(ms))
         #define  yield()        vTaskDelay(1)
     #endif // ARDUINO
+
+#elif  DO_WASM
+    #include <emscripten.h>
+    #define DALIGN(sz)      ALIGN4(sz)
+    #define millis()        EM_ASM_INT({ return Date.now(); })
+    #define delay(ms)       EM_ASM({                                      \
+                                const xhr = new XMLHttpRequest();         \
+                                xhr.timeout = 1.1*$0;                     \
+                                xhr.open('GET', "/SLEEP?t="+$0, false);   \
+                                try { xhr.send(); } catch(e) {}           \
+                            }, ms)
+/*
+    #define delay(ms)       EM_ASM({                                      \
+                                const t1 = Date.now() + $0;               \
+                                while(Date.now() < t1);                   \
+                            }, ms)
+    #define delay(ms)       EM_ASM({                                      \
+                                const b = wa.memory.buffer;               \
+                                const a = new Int32Array(b);              \
+                                a[0] = 0;                                 \
+                                Atomics.wait(a,0,0,$0);                   \
+                                }, ms)
+    #define delay(ms)       emscripten_sleep_with_yield(ms)
+*/
+    #define yield()         /* JS is async */
 
 #else  // !(ARDUINO || ESP32)
     #include <chrono>
@@ -275,18 +319,18 @@ typedef XT_RET     (E4_CC *FPTR)(XT_ARGS); ///< trampoline or tail-call (returns
 #else  // CC_DEBUG > 1
 #define DEBUG(fmt,...)
 #endif // CC_DEBUG > 1
-    
+
 #if DO_MULTITASK
 #if CC_DEBUG
 #include <stdarg.h>
-    
+
 #if ARDUINO
 #define VM_HDR(vm, fmt, ...)                  \
     printf("%02d.%d" fmt,                     \
            (vm)->id, (vm)->state, ##__VA_ARGS__)
 #define VM_TLR(vm, fmt, ...)                  \
     printf(fmt, ##__VA_ARGS__)
-    
+
 #else // !ARDUINO
 #define VM_HDR(vm, fmt, ...)                  \
     printf("\e[%dm%02d.%d" fmt "\e[0m",       \
